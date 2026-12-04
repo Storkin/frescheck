@@ -399,6 +399,7 @@ def storage_guide():
             ],
             hide_index=True,
             use_container_width=True,
+            height=36 * (len(FOODS) + 1) + 3,  # show every row without an inner scrollbar
         )
 
 
