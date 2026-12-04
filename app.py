@@ -43,6 +43,7 @@ CSS = """
 .block-container { padding-top: 2.5rem; max-width: 780px; }
 h1, h2, h3 { color: #1C2433; letter-spacing: -0.01em; }
 h2 [data-testid="stIconMaterial"] { color: #1E3A6E; }
+.q-label { font-size: 0.875rem; margin-bottom: 0.25rem; }
 .page-sub { color: #5B6475; margin-top: -0.6rem; margin-bottom: 1.4rem; }
 
 /* Sidebar brand */
@@ -262,10 +263,17 @@ def spoilage_test():
         )
         place = st.segmented_control("Where was it mainly kept?", PLACES, default=PLACES[0])
         if place == "Room temperature":
-            hours_label = "How many hours has it been out in total?"
+            out_label = "How long has it been out in total?"
         else:
-            hours_label = "Was it left out at any point? Total hours outside (0 if never)"
-        hours_out = st.number_input(hours_label, min_value=0, max_value=72, value=0)
+            out_label = "Was it left out at any point? Total time outside (0 if never)"
+        st.markdown(f'<div class="q-label">{out_label}</div>', unsafe_allow_html=True)
+        c1, c2 = st.columns(2)
+        out_h = c1.number_input("Hours", min_value=0, max_value=72, value=0)
+        out_m = c2.number_input("Minutes", min_value=0, max_value=59, value=0)
+        hours_out = out_h + out_m / 60
+        hot_day = False
+        if hours_out > 0 or place == "Room temperature":
+            hot_day = st.checkbox("It was a hot day (above 32 °C / 90 °F) while it was out")
         smell = st.segmented_control("How does it smell?", SMELLS, default=SMELLS[0])
         look = st.segmented_control("How does it look?", LOOKS, default=LOOKS[0])
 
@@ -274,7 +282,9 @@ def spoilage_test():
                 st.info("Please answer all questions.")
                 st.session_state.pop("result", None)
             else:
-                level, reasons, actions = evaluate(FOODS[key], days, place, hours_out, smell, look)
+                level, reasons, actions = evaluate(
+                    FOODS[key], days, place, hours_out, smell, look, hot_day=hot_day
+                )
                 st.session_state["result"] = {
                     "key": key, "days": days, "place": place,
                     "level": level, "reasons": reasons, "actions": actions,
