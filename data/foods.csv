@@ -1,0 +1,13 @@
+﻿key,name,category,room_min_days,room_max_days,fridge_min_days,fridge_max_days,freezer_min_days,freezer_max_days,room_max_hours,zone,tip,source,checked_by
+milk,Milk (opened),dairy,,,5,7,30,90,2,middle_shelf,"Keep it on a shelf, not in the door; the door is the warmest spot.",Draft - check against USDA FoodKeeper,
+yogurt,Yogurt (opened),dairy,,,5,7,30,60,2,middle_shelf,Use a clean spoon; a dirty spoon speeds up spoilage.,Draft - check against USDA FoodKeeper,
+white_cheese,White cheese (feta),dairy,,,7,14,,,2,middle_shelf,Lasts longer kept in its brine in a closed container.,Draft - check against USDA FoodKeeper,
+eggs,"Eggs (raw, in shell)",dairy,,,21,35,,,2,middle_shelf,Keep them in their carton on a shelf. Do not freeze in the shell.,Draft - check against USDA FoodKeeper,
+raw_chicken,Chicken (raw),meat_fish,,,1,2,270,365,2,bottom_shelf,"Bottom shelf, in a closed container, so juices don't drip on other food.",Draft - check against USDA FoodKeeper,
+ground_meat,Ground meat (raw),meat_fish,,,1,2,90,120,2,bottom_shelf,Ground meat spoils faster than whole cuts.,Draft - check against USDA FoodKeeper,
+raw_fish,Fish (raw),meat_fish,,,1,2,90,240,2,bottom_shelf,Best cooked on the day it is bought.,Draft - check against USDA FoodKeeper,
+cooked_meal,Cooked meal (with meat/chicken),cooked,,,3,4,60,180,2,top_shelf,Refrigerate within 2 hours of cooking.,Draft - check against USDA FoodKeeper,
+cooked_rice,Cooked rice / pasta,cooked,,,3,5,30,60,2,top_shelf,Some bacteria in rice multiply quickly at room temperature.,Draft - check against USDA FoodKeeper,
+leafy_greens,Lettuce / leafy greens,produce,,,3,7,,,,crisper,Store unwashed and dry; moisture speeds up rotting.,Draft - check against USDA FoodKeeper,
+tomatoes,Tomatoes,produce,3,5,5,7,,,,crisper,"Keep outside until ripe, then in the crisper drawer.",Draft - check against USDA FoodKeeper,
+bread,Bread,bakery,2,4,,,60,90,,outside,Goes stale faster in the fridge. Slice and freeze the extra.,Draft - check against USDA FoodKeeper,
