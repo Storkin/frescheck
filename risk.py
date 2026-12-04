@@ -13,15 +13,39 @@ LOOKS = ["Normal", "Color/texture changed", "Mold / slimy / bloated package", "N
 
 SAFE_TEMP = "until steaming hot all the way through (at least 75°C / 165°F)"
 
+# USDA FSIS: perishable food should not stay out more than 2 hours,
+# or more than 1 hour when the temperature is above 32°C (90°F).
+HOT_DAY_MAX_HOURS = 1
 
-def evaluate(food, days, place, hours_out, smell, look):
+
+def fmt_duration(hours):
+    """2.1666 -> '2 h 10 min', 1 -> '1 h', 0.5 -> '30 min'."""
+    total = round(hours * 60)
+    h, m = divmod(total, 60)
+    if h and m:
+        return f"{h} h {m} min"
+    if h:
+        return f"{h} h"
+    return f"{m} min"
+
+
+def room_limit_hours(food, hot_day=False):
+    """Longest time this food may stay out, or None if it is not perishable."""
+    limit = food["room_max_hours"]
+    if limit is not None and hot_day:
+        limit = min(limit, HOT_DAY_MAX_HOURS)
+    return limit
+
+
+def evaluate(food, days, place, hours_out, smell, look, hot_day=False):
     """
     food: a dict from foods.FOODS
     days: days since it was cooked / opened
     place: one of PLACES - where it was mainly kept
-    hours_out: total hours it spent at room temperature (asked for every place)
+    hours_out: total hours it spent at room temperature (asked for every place; may be a fraction)
     smell: one of SMELLS
     look: one of LOOKS
+    hot_day: True if it was out on a day above 32°C (90°F)
 
     Returns: (level_text, reasons, actions)
     """
@@ -41,12 +65,14 @@ def evaluate(food, days, place, hours_out, smell, look):
         reasons.append("Mold, a slimy surface or a bloated package is visible.")
 
     # 2) Time out of the fridge - applies wherever it is normally kept
-    if food["room_max_hours"] is not None and hours_out > food["room_max_hours"]:
+    room_limit = room_limit_hours(food, hot_day)
+    if room_limit is not None and hours_out > room_limit:
         level = 2
         over_room_limit = True
+        when = " on a day above 32°C" if hot_day else ""
         reasons.append(
-            f"This food should stay at room temperature for at most "
-            f"{food['room_max_hours']} hours in total; it was out for {hours_out} hours."
+            f"This food should stay out{when} for at most {fmt_duration(room_limit)} in total; "
+            f"it was out for {fmt_duration(hours_out)}."
         )
 
     # 3) Storage place and time
@@ -78,7 +104,7 @@ def evaluate(food, days, place, hours_out, smell, look):
     if not reasons:
         reasons.append("No clear warning signs were found.")
 
-    actions = _actions(food, LEVELS[level], days, place, limit, over_room_limit)
+    actions = _actions(food, LEVELS[level], days, place, limit, over_room_limit, room_limit)
     return LEVELS[level], reasons, actions
 
 
@@ -105,7 +131,7 @@ def _time_level(days, limit, reasons, where):
     return 0
 
 
-def _actions(food, level, days, place, limit, over_room_limit):
+def _actions(food, level, days, place, limit, over_room_limit, room_limit=None):
     """What the user should do next. Never tells them the food is safe."""
     category = food["category"]
     actions = []
@@ -115,7 +141,7 @@ def _actions(food, level, days, place, limit, over_room_limit):
         if category == "meat_fish":
             actions.append("Wash your hands and any surface or container it touched.")
         if over_room_limit:
-            actions.append("Next time, put it in the fridge within 2 hours.")
+            actions.append(f"Next time, put it in the fridge within {fmt_duration(room_limit)}.")
         return actions
 
     if level == "Medium":

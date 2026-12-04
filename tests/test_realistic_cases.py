@@ -46,6 +46,46 @@ class RealisticCases(unittest.TestCase):
                 self.assertEqual(level, expected, f"{desc} -> {level}. Guidance: {guidance}. Reasons: {reasons}")
 
 
+# Week 4 decision: for every limit, one case just below and one just above it.
+# (description, food key, days, place, hours out, hot day, must be high?, official limit)
+CUTOFF_CASES = [
+    ("Cooked rice on the table for 1 h 50 min",
+     "cooked_rice", 0, "Room temperature", 1 + 50 / 60, False, False,
+     "Max. 2 hours at room temperature (USDA FSIS)"),
+    ("Cooked rice on the table for 2 h 10 min",
+     "cooked_rice", 0, "Room temperature", 2 + 10 / 60, False, True,
+     "Max. 2 hours at room temperature (USDA FSIS)"),
+    ("Cooked food outside for 1 h 10 min on a day above 32 C",
+     "cooked_meal", 0, "Room temperature", 1 + 10 / 60, True, True,
+     "Max. 1 hour above 32 C (USDA FSIS)"),
+    ("Cooked chicken leftovers, 3 days in the fridge",
+     "cooked_meal", 3, "Fridge", 0, False, False,
+     "Cooked leftovers: 3-4 days (USDA)"),
+    ("Raw minced meat, 1 day in the fridge",
+     "ground_meat", 1, "Fridge", 0, False, False,
+     "Raw ground meat: 1-2 days (USDA FoodKeeper)"),
+    ("Raw minced meat, 3 days in the fridge",
+     "ground_meat", 3, "Fridge", 0, False, True,
+     "Raw ground meat: 1-2 days (USDA FoodKeeper)"),
+]
+
+
+class CutoffCases(unittest.TestCase):
+    def test_cases_around_the_limits(self):
+        for desc, key, days, place, hours, hot, must_be_high, limit in CUTOFF_CASES:
+            with self.subTest(desc):
+                level, reasons, _ = evaluate(FOODS[key], days, place, hours, "Normal", "Normal", hot_day=hot)
+                if must_be_high:
+                    self.assertEqual(level, "High", f"{desc} -> {level}. Limit: {limit}. Reasons: {reasons}")
+                else:
+                    self.assertNotEqual(level, "High", f"{desc} -> {level}. Limit: {limit}. Reasons: {reasons}")
+
+    def test_hot_day_only_matters_for_perishables(self):
+        """Bread is not perishable at room temperature, so a hot day alone must not make it high risk."""
+        level, _, _ = evaluate(FOODS["bread"], 0, "Room temperature", 3, "Normal", "Normal", hot_day=True)
+        self.assertNotEqual(level, "High")
+
+
 class SafetyWording(unittest.TestCase):
     def test_never_says_safe(self):
         """The app must never tell the user that food is safe, in any combination of answers."""
