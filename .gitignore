@@ -1,0 +1,13 @@
+# Python cache
+__pycache__/
+
+# Local data that should not be shared
+items.json
+
+# Local tool settings
+.claude/
+
+# Report files and screenshots (kept on our computers, not in the public repo)
+*.docx
+*.pdf
+screenshots/
