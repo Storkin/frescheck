@@ -75,10 +75,9 @@ class CutoffCases(unittest.TestCase):
         for desc, key, days, place, hours, hot, must_be_high, limit in CUTOFF_CASES:
             with self.subTest(desc):
                 level, reasons, _ = evaluate(FOODS[key], days, place, hours, "Normal", "Normal", hot_day=hot)
-                if must_be_high:
-                    self.assertEqual(level, "High", f"{desc} -> {level}. Limit: {limit}. Reasons: {reasons}")
-                else:
-                    self.assertNotEqual(level, "High", f"{desc} -> {level}. Limit: {limit}. Reasons: {reasons}")
+                # USDA gives one limit: inside it we expect Low risk, beyond it High risk.
+                expected = "High" if must_be_high else "Low"
+                self.assertEqual(level, expected, f"{desc} -> {level}. Limit: {limit}. Reasons: {reasons}")
 
     def test_entered_time_is_used_as_it_is(self):
         """Demo bug (Week 4 feedback): with the default '1 day ago', 1 h 50 min out was counted as 24 h."""
