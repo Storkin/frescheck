@@ -80,6 +80,19 @@ class CutoffCases(unittest.TestCase):
                 else:
                     self.assertNotEqual(level, "High", f"{desc} -> {level}. Limit: {limit}. Reasons: {reasons}")
 
+    def test_entered_time_is_used_as_it_is(self):
+        """Demo bug (Week 4 feedback): with the default '1 day ago', 1 h 50 min out was counted as 24 h."""
+        for days in (0, 1, 2):
+            level, _, _ = evaluate(FOODS["cooked_rice"], days, "Room temperature", 1 + 50 / 60, "Normal", "Normal")
+            self.assertNotEqual(level, "High", f"1 h 50 min out, cooked {days} day(s) ago -> {level}")
+            level, _, _ = evaluate(FOODS["cooked_rice"], days, "Room temperature", 2 + 10 / 60, "Normal", "Normal")
+            self.assertEqual(level, "High", f"2 h 10 min out, cooked {days} day(s) ago -> {level}")
+
+    def test_room_temperature_without_time_counts_whole_days(self):
+        """If no time out is entered, a food kept at room temperature for a day is still high risk."""
+        level, _, _ = evaluate(FOODS["cooked_meal"], 1, "Room temperature", 0, "Normal", "Normal")
+        self.assertEqual(level, "High")
+
     def test_hot_day_only_matters_for_perishables(self):
         """Bread is not perishable at room temperature, so a hot day alone must not make it high risk."""
         level, _, _ = evaluate(FOODS["bread"], 0, "Room temperature", 3, "Normal", "Normal", hot_day=True)

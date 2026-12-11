@@ -52,9 +52,10 @@ def evaluate(food, days, place, hours_out, smell, look, hot_day=False):
     level = 0
     reasons = []
     over_room_limit = False
-    if place == "Room temperature":
-        # Kept out the whole time: every day counts as 24 hours outside.
-        hours_out = max(hours_out, days * 24)
+    if place == "Room temperature" and hours_out <= 0:
+        # Kept out but no time given: assume it has been out since it was cooked / opened.
+        # When the user enters the time out, that time is used as it is.
+        hours_out = days * 24
 
     # 1) Clear warning signs: straight to high risk
     if smell == "Bad / sour":
