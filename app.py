@@ -206,12 +206,35 @@ def load_items():
 def save_items_in_link():
     items = load_items()
     used, thrown = st.session_state["used"], st.session_state["thrown"]
+    text = ""
     if items or used or thrown:
         text = encode_list(items, used, thrown)
         if st.query_params.get("list") != text:
             st.query_params["list"] = text
     elif "list" in st.query_params:
         del st.query_params["list"]
+
+    # Streamlit Cloud shows the app inside a frame and does not copy the link to the address
+    # bar, so do it here. It is repeated because a page change rewrites the address a bit later.
+    # The page name is in the script so that it runs again on every page.
+    st.html(
+        f"""<script>(() => {{
+            const page = "{nav.url_path}", list = "{text}", top = window.parent;
+            if (top === window) return;
+            window.freshcheckList = list;
+            const copy = () => {{
+                if (window.freshcheckList !== list) return;  // a newer list has replaced this one
+                try {{
+                    const url = new URL(top.location.href);
+                    if ((url.searchParams.get("list") || "") === list) return;
+                    if (list) url.searchParams.set("list", list); else url.searchParams.delete("list");
+                    top.history.replaceState(top.history.state, "", url);
+                }} catch (e) {{}}  // embedded in another site: the address is not ours
+            }};
+            [0, 500, 1500, 3000].forEach((ms) => setTimeout(copy, ms));
+        }})()</script>""",
+        unsafe_allow_javascript=True,
+    )
 
 
 def add_item(name, expiry, food=None, place=None):
