@@ -3,16 +3,13 @@ FreshCheck - demo app.
 Run with:  python -m streamlit run app.py
 """
 
-import json
 from datetime import date, timedelta
-from pathlib import Path
+from html import escape
 
 import streamlit as st
 
 from foods import CATEGORIES, DAILY_TIPS, FRIDGE_ZONES, FoodDataError, load_foods
 from risk import LEVELS, LOOKS, PLACES, SMELLS, evaluate, storage_limit
-
-ITEMS_FILE = Path(__file__).parent / "items.json"
 
 # Read the shared food table on every run, so edits show up without restarting the app.
 try:
@@ -85,15 +82,29 @@ button[data-variant="segmented_control"][aria-checked="true"] * { color: #FFFFFF
 .result-label { font-weight: 600; font-size: 0.8rem; text-transform: uppercase;
                 letter-spacing: 0.05em; color: #5B6475; margin-top: 0.9rem; }
 .todo { background: #FFFFFF; border: 1px solid #B4C0D6; border-left: 5px solid #1E3A6E;
-        border-radius: 12px; padding: 0.2rem 1.2rem 1rem; margin-top: 0.8rem;
+        border-radius: 12px; padding: 0.2rem 1.2rem 1rem; margin: 0.8rem 0 1rem;
         box-shadow: 0 1px 2px rgba(28, 36, 51, 0.06), 0 4px 14px rgba(28, 36, 51, 0.06); }
 .todo li { margin-bottom: 0.25rem; }
 
 /* Fridge map */
-.fridge { max-width: 420px; border: 2px solid #B4C0D6; border-radius: 16px; padding: 10px;
+.fridge { border: 2px solid #B4C0D6; border-radius: 16px; padding: 6px 12px; margin-bottom: 0.6rem;
           background: #FFFFFF; box-shadow: 0 4px 14px rgba(28, 36, 51, 0.06); }
-.shelf { border-radius: 8px; margin: 6px 0; display: flex; align-items: center;
-         padding: 0 14px; font-size: 0.95rem; }
+.shelf { border-radius: 8px; margin: 6px 0; padding: 10px 14px; background: #F3F5F9; color: #1C2433; }
+.shelf-name { font-weight: 600; }
+.shelf-name span { font-weight: 400; font-size: 0.85rem; margin-left: 8px; opacity: 0.8; }
+.shelf-foods { font-size: 0.82rem; margin-top: 2px; color: #5B6475; }
+.shelf.active { background: #1E3A6E; color: #FFFFFF; }
+.shelf.active .shelf-foods { color: #DCE3F0; }
+.shelf.active b { color: #FFFFFF; }
+
+/* Home: how it works */
+.steps { display: flex; gap: 1rem; flex-wrap: wrap; margin-bottom: 0.4rem; }
+.step { flex: 1 1 180px; }
+.step-no { display: inline-flex; width: 24px; height: 24px; border-radius: 50%; margin-right: 8px;
+           align-items: center; justify-content: center; background: #1E3A6E; color: #FFFFFF;
+           font-size: 0.8rem; font-weight: 700; }
+.step p { color: #5B6475; font-size: 0.875rem; margin: 0.3rem 0 0; }
+#result { scroll-margin-top: 4rem; }
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; }
 </style>
 """
@@ -104,10 +115,17 @@ def food_name(key):
     return FOODS[key]["name"]
 
 
-def fmt_range(r, unit="days"):
+def fmt_range(r):
+    """(5, 7) -> "5-7 days", (60, 90) -> "2-3 months", (180, 180) -> "6 months"."""
     if r is None:
         return "Not recommended"
-    return f"{r[0]}-{r[1]} {unit}"
+    low, high = r
+    unit = "day"
+    if low >= 30 and all(d % 30 == 0 or d == 365 for d in r):
+        low, high, unit = round(low / 30), round(high / 30), "month"
+    if low == high:
+        return f"{low} {unit}{'' if low == 1 else 's'}"
+    return f"{low}-{high} {unit}s"
 
 
 def page_header(icon, title, subtitle):
@@ -137,20 +155,23 @@ def go_to(page_key, food_key=None):
     st.session_state["_goto"] = page_key
 
 
+# The product list belongs to the visitor's own session, so people using the app at
+# the same time never see each other's products. It is cleared when the page is reloaded.
 def load_items():
-    if ITEMS_FILE.exists():
-        return json.loads(ITEMS_FILE.read_text(encoding="utf-8"))
-    return []
-
-
-def save_items(items):
-    ITEMS_FILE.write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
+    return st.session_state.setdefault("items", [])
 
 
 def add_item(name, expiry):
-    items = load_items()
-    items.append({"name": name, "expiry": expiry.isoformat()})
-    save_items(items)
+    load_items().append({"name": name, "expiry": expiry.isoformat()})
+
+
+def add_sample_items():
+    for name, days in [("Milk", 1), ("Cooked rice", 2), ("Yogurt", 5), ("Hard cheese", 14)]:
+        add_item(name, date.today() + timedelta(days=days))
+
+
+def sample_button():
+    st.button("Load sample products", icon=":material/playlist_add:", on_click=add_sample_items)
 
 
 def expiry_status(item):
@@ -168,7 +189,7 @@ def item_line(item):
     _, color, msg = expiry_status(item)
     return (
         f'<span class="dot" style="background:{color}"></span>'
-        f'<b>{item["name"]}</b> &nbsp;·&nbsp; {item["expiry"]} &nbsp;·&nbsp; '
+        f'<b>{escape(item["name"])}</b> &nbsp;·&nbsp; {item["expiry"]} &nbsp;·&nbsp; '
         f'<span style="color:{color}">{msg}</span>'
     )
 
@@ -176,6 +197,20 @@ def item_line(item):
 # -------------------------------------------------------------------------- Home
 def home():
     page_header("home", "Welcome to FreshCheck", "Check your food, track expiry dates, waste less.")
+
+    st.markdown(
+        '<div class="steps">'
+        + "".join(
+            f'<div class="step"><span class="step-no">{n}</span><b>{title}</b><p>{text}</p></div>'
+            for n, title, text in [
+                (1, "Pick a food", f"{len(FOODS)} common foods in {len(CATEGORIES)} categories."),
+                (2, "Answer a few questions", "Time, storage, smell and look."),
+                (3, "See the risk level", "Low, medium or high, with the reasons and next steps."),
+            ]
+        )
+        + "</div>",
+        unsafe_allow_html=True,
+    )
 
     items = load_items()
     soon = [i for i in items if 0 <= expiry_status(i)[0] <= 3]
@@ -190,14 +225,14 @@ def home():
         "Run a spoilage test",
         icon=":material/science:",
         type="primary",
-        use_container_width=True,
+        width="stretch",
         on_click=go_to,
         args=("test",),
     )
     c2.button(
         "Add a product",
         icon=":material/add:",
-        use_container_width=True,
+        width="stretch",
         on_click=go_to,
         args=("reminder",),
     )
@@ -207,7 +242,10 @@ def home():
         week = sorted(
             (i for i in items if expiry_status(i)[0] <= 7), key=lambda x: x["expiry"]
         )
-        if not week:
+        if not items:
+            st.caption("You are not tracking any products yet.")
+            sample_button()
+        elif not week:
             st.caption("Nothing expires in the next 7 days.")
         for item in week[:5]:
             st.markdown(item_line(item), unsafe_allow_html=True)
@@ -277,7 +315,9 @@ def spoilage_test():
         smell = st.segmented_control("How does it smell?", SMELLS, default=SMELLS[0])
         look = st.segmented_control("How does it look?", LOOKS, default=LOOKS[0])
 
-        if st.button("Show result", type="primary", use_container_width=True):
+        answers = (key, days, place, hours_out, hot_day, smell, look)
+        show = st.button("Show result", type="primary", width="stretch")
+        if show:
             if None in (key, place, smell, look):
                 st.info("Please answer all questions.")
                 st.session_state.pop("result", None)
@@ -286,37 +326,48 @@ def spoilage_test():
                     FOODS[key], days, place, hours_out, smell, look, hot_day=hot_day
                 )
                 st.session_state["result"] = {
-                    "key": key, "days": days, "place": place,
+                    "answers": answers, "days": days, "place": place,
                     "level": level, "reasons": reasons, "actions": actions,
                 }
 
     result = st.session_state.get("result")
-    if not result or result["key"] != key:
+    # Hide the result once any answer changes, so it always matches the answers above.
+    if not result or result["answers"] != answers:
         return
 
+    st.markdown('<div id="result"></div>', unsafe_allow_html=True)
     risk_card(result["level"], result["reasons"], result["actions"])
     draft_warning(FOODS[key])
 
     # Links to the other pages
     limit = storage_limit(FOODS[key], result["place"])
-    c1, c2 = st.columns(2)
-    if result["level"] != "High" and limit is not None and result["place"] != "Freezer":
+    can_track = result["level"] != "High" and limit is not None and result["place"] != "Freezer"
+    c1, c2 = st.columns(2) if can_track else (None, st.container())
+    if can_track:
         left = max(limit[1] - result["days"], 0)
-        if c1.button("Add to expiry reminder", icon=":material/event:", use_container_width=True):
+        if c1.button("Add to expiry reminder", icon=":material/event:", width="stretch"):
             add_item(food_name(key), date.today() + timedelta(days=left))
             st.toast(f"{food_name(key)} added to your expiry reminder.", icon=":material/check:")
-    c2.button(
-        "Where does it go in the fridge?",
-        icon=":material/kitchen:",
-        use_container_width=True,
-        on_click=go_to,
-        args=("map", key),
-    )
+    if result["level"] != "High":  # no storage advice for food we say to throw away
+        c2.button(
+            "Where does it go in the fridge?",
+            icon=":material/kitchen:",
+            width="stretch",
+            on_click=go_to,
+            args=("map", key),
+        )
 
     st.caption(
         "This result is an estimate, not a safety guarantee. Some bacteria do not "
         "change smell or appearance. When in doubt, throw it out."
     )
+    if show:
+        # The result is below the questions: bring it into view.
+        st.html(
+            "<script>setTimeout(() => document.getElementById('result')"
+            "?.scrollIntoView({behavior: 'smooth', block: 'start'}), 200)</script>",
+            unsafe_allow_javascript=True,
+        )
 
 
 # -------------------------------------------------------------- Expiry reminder
@@ -330,18 +381,20 @@ def expiry_reminder():
         if st.form_submit_button("Add product", type="primary") and name.strip():
             add_item(name.strip(), expiry)
 
-    items = sorted(load_items(), key=lambda x: x["expiry"])
+    items = load_items()
+    items.sort(key=lambda x: x["expiry"])
     st.markdown("#### Your products")
     if not items:
         st.caption("No products added yet.")
+        sample_button()
     for i, item in enumerate(items):
         with st.container(border=True, key=f"item_{i}"):
             c1, c2 = st.columns([5, 1], vertical_alignment="center")
             c1.markdown(item_line(item), unsafe_allow_html=True)
             if c2.button("Remove", key=f"remove_{i}", type="tertiary"):
                 items.pop(i)
-                save_items(items)
                 st.rerun()
+    st.caption("Your list is private to this visit and is cleared when you reload the page.")
     st.caption("The mobile version will send notifications for products about to expire.")
 
 
@@ -372,14 +425,14 @@ def storage_guide():
     c1.button(
         "Test this food",
         icon=":material/science:",
-        use_container_width=True,
+        width="stretch",
         on_click=go_to,
         args=("test", key),
     )
     c2.button(
         "Where does it go in the fridge?",
         icon=":material/grid_view:",
-        use_container_width=True,
+        width="stretch",
         on_click=go_to,
         args=("map", key),
     )
@@ -398,7 +451,7 @@ def storage_guide():
                 for v in FOODS.values()
             ],
             hide_index=True,
-            use_container_width=True,
+            width="stretch",
             height=36 * (len(FOODS) + 1) + 3,  # show every row without an inner scrollbar
         )
 
@@ -416,14 +469,15 @@ def fridge_map():
     # Simple placeholder drawing. To be replaced by the Architecture team's SVG design.
     shelves = ""
     for zone, label in FRIDGE_ZONES.items():
-        active = zone == target
-        bg = NAVY if active else "#F3F5F9"
-        fg = "#FFFFFF" if active else "#5B6475"
-        height = 72 if zone == "crisper" else 56
-        weight = 600 if active else 400
+        place, _, use = label.partition(" - ")
+        here = ", ".join(
+            f"<b>{f['name']}</b>" if k == key else f["name"]
+            for k, f in FOODS.items() if f["zone"] == zone
+        )
         shelves += (
-            f'<div class="shelf" style="background:{bg};color:{fg};height:{height}px;'
-            f'font-weight:{weight}">{label}</div>'
+            f'<div class="shelf{" active" if zone == target else ""}">'
+            f'<div class="shelf-name">{place}<span>{use}</span></div>'
+            f'<div class="shelf-foods">{here}</div></div>'
         )
     st.markdown(f'<div class="fridge">{shelves}</div>', unsafe_allow_html=True)
     st.caption(FOODS[key]["tip"])
@@ -432,14 +486,14 @@ def fridge_map():
     c1.button(
         "Storage times",
         icon=":material/kitchen:",
-        use_container_width=True,
+        width="stretch",
         on_click=go_to,
         args=("guide", key),
     )
     c2.button(
         "Test this food",
         icon=":material/science:",
-        use_container_width=True,
+        width="stretch",
         on_click=go_to,
         args=("test", key),
     )
