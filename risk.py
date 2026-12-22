@@ -123,11 +123,13 @@ def storage_limit(food, place):
 
 def _time_level(days, limit, reasons, where):
     low, high = limit
+    span = f"{low} days" if low == high else f"{low}-{high} days"
     if days > high:
-        reasons.append(f"Recommended time {where} is {low}-{high} days; {days} days have passed.")
+        # No exact number of days: the user may have picked a range.
+        reasons.append(f"It has been kept longer than the recommended time {where} ({span}).")
         return 2
     if days > low:
-        reasons.append(f"It is near the end of the recommended time ({low}-{high} days).")
+        reasons.append(f"It is near the end of the recommended time ({span}).")
         return 1
     return 0
 
