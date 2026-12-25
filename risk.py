@@ -61,6 +61,10 @@ def evaluate(food, days, place, hours_out, smell, look, hot_day=False):
     if smell == "Bad / sour":
         level = 2
         reasons.append("A bad or sour smell is a strong sign of spoilage.")
+    if smell == "Slightly off" and food["is_fish"]:
+        # FDA: do not eat raw or cooked seafood with a sour, rancid, fishy or ammonia odor.
+        level = 2
+        reasons.append("Even a slight off smell in fish is a sign of spoilage, so it should not be eaten.")
     if look == "Mold / slimy / bloated package":
         level = 2
         reasons.append("Mold, a slimy surface or a bloated package is visible.")
@@ -90,7 +94,7 @@ def evaluate(food, days, place, hours_out, smell, look, hot_day=False):
         level = max(level, _time_level(days, limit, reasons, where))
 
     # 4) Mild signs: at least medium risk
-    if smell == "Slightly off":
+    if smell == "Slightly off" and not food["is_fish"]:
         level = max(level, 1)
         reasons.append("The smell has changed slightly.")
     if look == "Color/texture changed":

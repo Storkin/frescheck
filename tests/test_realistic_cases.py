@@ -98,6 +98,34 @@ class CutoffCases(unittest.TestCase):
         self.assertNotEqual(level, "High")
 
 
+class FishSmell(unittest.TestCase):
+    def test_any_off_smell_in_fish_is_high(self):
+        """FDA: do not eat raw or cooked seafood that smells sour, rancid, fishy or like ammonia."""
+        for key in ("raw_fish", "cooked_fish"):
+            for place in PLACES:
+                for look in LOOKS:
+                    for days in (0, 1, 3, 10):
+                        for smell in ("Slightly off", "Bad / sour"):
+                            with self.subTest(food=key, place=place, look=look, days=days, smell=smell):
+                                level, _, _ = evaluate(FOODS[key], days, place, 0, smell, look)
+                                self.assertEqual(level, "High")
+
+    def test_fresh_fish_with_normal_smell_stays_low(self):
+        for key in ("raw_fish", "cooked_fish"):
+            level, _, _ = evaluate(FOODS[key], 0, "Fridge", 0, "Normal", "Normal")
+            self.assertEqual(level, "Low")
+
+    def test_other_foods_keep_the_medium_rule(self):
+        level, _, _ = evaluate(FOODS["raw_chicken"], 0, "Fridge", 0, "Slightly off", "Normal")
+        self.assertEqual(level, "Medium")
+
+    def test_every_fish_in_the_table_is_marked(self):
+        words = ("fish", "salmon", "tuna", "shrimp", "seafood", "mussel")
+        for key, food in FOODS.items():
+            if any(w in food["name"].lower() for w in words):
+                self.assertTrue(food["is_fish"], f"{key} is missing from FISH_KEYS in foods.py")
+
+
 class SafetyWording(unittest.TestCase):
     def test_never_says_safe(self):
         """The app must never tell the user that food is safe, in any combination of answers."""

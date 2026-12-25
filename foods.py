@@ -58,6 +58,10 @@ FRIDGE_ZONES = {
     "door": "Door (warmest) - drinks, sauces, jam",
 }
 
+# Fish and seafood: any off smell means high risk (see risk.py).
+# Add the key here when a new fish or seafood is added to the table.
+FISH_KEYS = {"raw_fish", "cooked_fish"}
+
 REQUIRED = ["key", "name", "category", "zone"]
 
 
@@ -124,6 +128,7 @@ def load_foods(path=FOODS_FILE):
             foods[key] = {
                 "name": row["name"].strip(),
                 "category": category,
+                "is_fish": key in FISH_KEYS,
                 "pantry": _range(row, "room", line),
                 "fridge": _range(row, "fridge", line),
                 "freezer": _range(row, "freezer", line),
